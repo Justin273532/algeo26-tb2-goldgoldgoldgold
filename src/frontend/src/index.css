@@ -1,0 +1,176 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-ink: #14213d;
+  --color-ink-2: #3d4a66;
+  --color-muted: #5b6680;
+  --color-line-soft: #d5d9e2;
+  --color-field: #b4bccb;
+  --color-frame: #c9cfdb;
+  --color-soft: #f4f6fb;
+  --color-brand: #1d4ed8;
+  --color-brand-hover: #1a43bd;
+  --color-brand-soft: #e0e7fc;
+  --color-brand-disabled: #8ea7ec;
+  --color-danger: #b42318;
+  --color-danger-soft: #fdecea;
+  --color-ok: #116b3a;
+  --color-ok-soft: #e6f4ec;
+
+  --font-serif: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --breakpoint-md: 56.25rem;
+  --breakpoint-lg: 65rem;
+}
+
+@layer base {
+  body {
+    @apply bg-white text-base leading-[1.55] text-ink antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-serif text-ink text-balance;
+  }
+
+  h1 {
+    @apply text-[clamp(2.1rem,1.6rem+1.6vw,2.9rem)] leading-[1.1] font-bold tracking-[-0.01em];
+  }
+
+  a {
+    @apply text-brand underline-offset-[3px];
+  }
+
+  ::selection {
+    @apply bg-brand-soft text-ink;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .page-container {
+    @apply mx-auto w-full max-w-[1168px] px-4 sm:px-6;
+  }
+
+  .btn {
+    @apply inline-flex h-[46px] cursor-pointer items-center justify-center gap-2 rounded-[2px] border border-brand bg-brand px-[22px] text-[15px] leading-none font-semibold text-white no-underline transition-colors;
+    @apply enabled:hover:border-brand-hover enabled:hover:bg-brand-hover;
+    @apply disabled:cursor-not-allowed disabled:border-brand-disabled disabled:bg-brand-disabled;
+  }
+
+  a.btn:hover {
+    @apply border-brand-hover bg-brand-hover;
+  }
+
+  .btn-lg {
+    @apply h-[54px] px-6 text-[16.5px];
+  }
+
+  .btn-outline {
+    @apply border-ink bg-white text-ink;
+    @apply enabled:hover:border-ink enabled:hover:bg-soft;
+    @apply disabled:border-[#c6ccd8] disabled:bg-white disabled:text-[#9aa3b5];
+  }
+
+  a.btn-outline:hover {
+    @apply border-ink bg-soft;
+  }
+
+  .label {
+    @apply mb-2 block text-[15px] font-semibold;
+  }
+
+  .input,
+  .select {
+    @apply h-[46px] w-full rounded-[2px] border border-field bg-white px-3.5 text-[15.5px] text-ink transition-colors;
+    @apply placeholder:text-[#6b7590] hover:border-ink-2;
+    @apply focus:border-brand focus:shadow-[0_0_0_1px_var(--color-brand)] focus:outline-none;
+    @apply disabled:bg-soft disabled:text-muted;
+  }
+
+  .input[aria-invalid='true'] {
+    @apply border-danger;
+  }
+
+  .select {
+    @apply cursor-pointer appearance-none bg-no-repeat pr-10;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%2314213d' stroke-width='1.8'/%3E%3C/svg%3E");
+    background-position: right 14px center;
+  }
+
+  .hint {
+    @apply mt-1.5 text-[13px] text-muted;
+  }
+
+  .error-text {
+    @apply mt-1.5 text-[13.5px] text-danger;
+  }
+
+  .alert {
+    @apply rounded-[2px] border border-current px-4 py-3 text-[14.5px];
+  }
+
+  .alert-error {
+    @apply bg-danger-soft text-danger;
+  }
+
+  .alert-success {
+    @apply bg-ok-soft text-ok;
+  }
+
+  .alert-info {
+    @apply bg-brand-soft text-brand;
+  }
+
+  .face-frame {
+    @apply aspect-[4/5] overflow-hidden border border-line-soft bg-soft;
+  }
+
+  .face-frame img {
+    @apply size-full object-cover;
+  }
+
+  .spinner {
+    @apply size-4 animate-spin rounded-full border-2 border-current border-r-transparent;
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.eq-math .katex {
+  font-size: 1.12em;
+  color: var(--color-ink);
+}
+
+.eq-math .katex-html {
+  white-space: nowrap;
+}
+
+@media (min-width: 40rem) {
+  .eq-math .katex {
+    font-size: 1.32em;
+  }
+  .eq-math.eq-lg .katex {
+    font-size: 1.5em;
+  }
+}
