@@ -8,16 +8,13 @@ from starlette.concurrency import run_in_threadpool
 
 from .routes import Runtime, router
 
-
 logger = logging.getLogger(__name__)
-
 
 def _load_runtime() -> Runtime:
     from . import dataset, engine
     from .state import store
 
     return Runtime(dataset, engine, store)
-
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
@@ -39,11 +36,9 @@ async def lifespan(application: FastAPI):
                 logger.error("Inisialisasi model gagal: %s", runtime.store.error)
     yield
 
-
 app = FastAPI(title="EigenTsar API", lifespan=lifespan)
 app.state.runtime = None
 app.include_router(router, prefix="/api")
-
 
 @app.exception_handler(RequestValidationError)
 async def invalid_request(request: Request, error: RequestValidationError):
@@ -54,7 +49,6 @@ async def invalid_request(request: Request, error: RequestValidationError):
     names = ", ".join(name for name in fields if name)
     detail = f"Masukan tidak valid pada {names}." if names else "Format permintaan tidak valid."
     return JSONResponse({"detail": detail}, status_code=422)
-
 
 @app.exception_handler(Exception)
 async def unexpected_error(request: Request, error: Exception):
