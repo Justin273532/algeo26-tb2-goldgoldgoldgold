@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { getStatus } from '../mock/api.js';
+import { getStatus } from '../api.js';
 
 const ModelContext = createContext(null);
 

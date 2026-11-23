@@ -3,7 +3,7 @@ import Dropzone from '../components/Dropzone.jsx';
 import Equation from '../components/Equation.jsx';
 import StatRows from '../components/StatRows.jsx';
 import { ArrowRight } from '../components/Icons.jsx';
-import { recognize } from '../mock/api.js';
+import { recognize } from '../api.js';
 import { useModel } from '../context/ModelContext.jsx';
 import { checkImageFile, decodeImage, num, pct, texNum } from '../format.js';
 

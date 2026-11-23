@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PageHead from '../components/PageHead.jsx';
 import Pagination from '../components/Pagination.jsx';
-import { getSubjects } from '../mock/api.js';
+import { getSubjects } from '../api.js';
 import { useModel } from '../context/ModelContext.jsx';
 
 const PER_PAGE = 20;
