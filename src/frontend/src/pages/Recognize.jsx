@@ -15,6 +15,7 @@ export default function Recognize() {
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState('');
   const [result, setResult] = useState(null);
+  const [fileError, setFileError] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -22,18 +23,19 @@ export default function Recognize() {
 
   const choose = async ([f]) => {
     setResult(null);
+    setError('');
     const problem = checkImageFile(f);
     if (problem) {
-      setError(problem);
+      setFileError(problem);
       return;
     }
     try {
       const url = await decodeImage(f);
       setFile(f);
       setPreview(url);
-      setError('');
+      setFileError('');
     } catch (e) {
-      setError(e.message);
+      setFileError(e.message);
     }
   };
 
@@ -80,8 +82,14 @@ export default function Recognize() {
             )
           }
         />
-        {error && (
+        {fileError && (
           <p className="error-text" role="alert">
+            {fileError}
+          </p>
+        )}
+
+        {error && (
+          <p className="alert alert-error" role="alert">
             {error}
           </p>
         )}

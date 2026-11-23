@@ -1,4 +1,5 @@
-import { NavLink, Link } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { NavLink, Link, useLocation } from 'react-router-dom';
 import { LogoMark } from './Icons.jsx';
 import { useModel } from '../context/ModelContext.jsx';
 
@@ -49,6 +50,17 @@ const linkClass = ({ isActive }) =>
   }`;
 
 export default function Navbar() {
+  const { pathname } = useLocation();
+  const navRef = useRef(null);
+
+  useEffect(() => {
+    const nav = navRef.current;
+    const active = nav?.querySelector('[aria-current="page"]');
+    if (!active || nav.scrollWidth <= nav.clientWidth) return;
+    const offset = active.getBoundingClientRect().left - nav.getBoundingClientRect().left;
+    nav.scrollLeft += offset - (nav.clientWidth - active.offsetWidth) / 2;
+  }, [pathname]);
+
   return (
     <header className="sticky top-0 z-10 border-b border-ink bg-white">
       <div className="page-container flex flex-wrap items-center gap-x-6 pt-3 lg:min-h-[72px] lg:flex-nowrap lg:gap-10 lg:pt-0">
@@ -61,8 +73,9 @@ export default function Navbar() {
           <span>EigenTsar</span>
         </Link>
         <nav
+          ref={navRef}
           aria-label="Navigasi utama"
-          className="no-scrollbar order-3 flex h-12 w-full gap-[26px] overflow-x-auto lg:order-none lg:h-auto lg:w-auto lg:self-stretch"
+          className="no-scrollbar order-3 flex h-12 w-full gap-[26px] overflow-x-auto pr-10 [mask-image:linear-gradient(to_right,#000_calc(100%_-_40px),transparent)] lg:order-none lg:h-auto lg:w-auto lg:self-stretch lg:pr-0 lg:[mask-image:none]"
         >
           {links.map((l) => (
             <NavLink key={l.to} to={l.to} end={l.end} className={linkClass}>

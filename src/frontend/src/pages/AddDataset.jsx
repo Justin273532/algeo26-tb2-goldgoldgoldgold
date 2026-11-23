@@ -51,6 +51,7 @@ export default function AddDataset() {
     setFileErrors(problems);
     setItems((prev) => [...prev, ...accepted]);
     setDone(null);
+    setError('');
   };
 
   const remove = (idx) => {
@@ -77,6 +78,7 @@ export default function AddDataset() {
       });
       setStatus(res.status);
       setDone(res);
+      setFileErrors([]);
       items.forEach((i) => URL.revokeObjectURL(i.url));
       setItems([]);
       setNewName('');
@@ -125,7 +127,11 @@ export default function AddDataset() {
           {mode === 'existing' ? (
             <label className="block">
               <span className="label">Subjek</span>
-              <select className="select" value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
+              <select className="select" value={subjectId} onChange={(e) => {
+                  setSubjectId(e.target.value);
+                  setError('');
+                }}
+              >
                 <option value="">— Pilih subjek —</option>
                 {subjects.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -142,7 +148,10 @@ export default function AddDataset() {
                 value={newName}
                 maxLength={40}
                 placeholder="mis. s51"
-                onChange={(e) => setNewName(e.target.value)}
+                onChange={(e) => {
+                  setNewName(e.target.value);
+                  setError('');
+                }}
               />
             </label>
           )}

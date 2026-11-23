@@ -25,15 +25,23 @@ export default function SubjectDetail() {
         <ChevronLeft /> Daftar subjek
       </Link>
       <PageHead title={id} lead={lead}>
-        <Link to="/tambah" state={{ subjectId: id }} className="btn btn-lg btn-outline">
-          Tambah citra
-        </Link>
+        {!error && (
+          <Link to="/tambah" state={{ subjectId: id }} className="btn btn-lg btn-outline">
+            Tambah citra
+          </Link>
+        )}
       </PageHead>
       <hr className="mt-10 mb-6 border-ink" />
       {error && <p className="alert alert-error">{error}</p>}
-      {subject && (
+      {!error && (
         <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4 sm:gap-x-5 lg:grid-cols-6">
-          {subject.images.map((src, i) => (
+          {!subject &&
+            Array.from({ length: 6 }, (_, i) => (
+              <li key={i}>
+                <div className="face-frame animate-pulse" />
+              </li>
+            ))}
+          {subject?.images.map((src, i) => (
             <li key={i}>
               <div className="face-frame">
                 <img src={src} alt={`${id}, citra ${i + 1}`} loading="lazy" />

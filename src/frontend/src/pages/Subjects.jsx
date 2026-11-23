@@ -92,7 +92,14 @@ export default function Subjects() {
         ))}
       </ul>
 
-      <Pagination page={current} pages={pages} onChange={setPage} />
+      <Pagination
+        page={current}
+        pages={pages}
+        onChange={(p) => {
+          setPage(p);
+          window.scrollTo(0, 0);
+        }}
+      />
     </>
   );
 }
