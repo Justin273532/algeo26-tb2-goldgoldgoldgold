@@ -80,6 +80,11 @@ def svd(
     gamma = gamma[order]
     V = V[:, order]
 
+    if gamma[-1] < -rtol * float(np.max(np.abs(gamma))):
+        raise RuntimeError(
+            f"Nilai eigen AᵀA negatif terlalu besar ({gamma[-1]:.3e}), indikasi kesalahan perhitungan."
+        )
+
     gamma_max = max(float(gamma[0]), 0.0)
     tol = rtol * gamma_max
     rank = int(np.count_nonzero(gamma > tol)) if gamma_max > 0 else 0
