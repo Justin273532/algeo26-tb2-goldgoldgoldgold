@@ -6,7 +6,7 @@ from typing import Optional
 
 import numpy as np
 
-from .svd import EigenSolver, SVDResult, svd
+from .svd import EigenSolver, SVDResult, frobenius_norm, svd
 
 
 def validate_k(k, rank: int) -> int:
@@ -76,4 +76,6 @@ def fit_pca(
         raise ValueError("Data latih tidak boleh kosong.")
     mean = images.sum(axis=0) / images.shape[0]
     A = (images - mean).T
+    if frobenius_norm(A) <= images.shape[0] * np.finfo(np.float64).eps * frobenius_norm(images):
+        A = np.zeros_like(A)
     return PCAModel(mean=mean, A=A, decomposition=svd(A, rtol=rtol, eigh=eigh))

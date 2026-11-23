@@ -77,7 +77,9 @@ class FaceIndex:
         return self.model.eta(self.k)
 
     def project(self, image: np.ndarray) -> np.ndarray:
-        query = np.asarray(image, dtype=np.float64).reshape(-1)
+        query = np.asarray(image, dtype=np.float64)
+        if query.ndim != 1:
+            raise ValueError(f"Citra uji harus sudah divektorisasi (1 dimensi), didapat bentuk {query.shape}.")
         if query.shape[0] != self.model.n_pixels:
             raise ValueError(
                 f"Ukuran citra uji ({query.shape[0]} piksel) tidak sama dengan citra latih "

@@ -8,6 +8,7 @@ import numpy as np
 from .eigen import symmetric_eigen
 
 EigenSolver = Callable[[np.ndarray], Tuple[np.ndarray, np.ndarray]]
+ACCURACY_TOL = 1e-6
 
 
 def frobenius_norm(A: np.ndarray) -> float:
@@ -59,10 +60,9 @@ def svd(
         raise ValueError("Matriks A tidak boleh kosong.")
     if not np.all(np.isfinite(A)):
         raise ValueError("Matriks A mengandung NaN atau tak hingga.")
-    if rtol is None:
-        rtol = default_rtol(A.shape)
-    if not (np.isfinite(rtol) and rtol >= 0):
+    if rtol is not None and not (np.isfinite(rtol) and rtol >= 0):
         raise ValueError("Toleransi rank harus bilangan tak negatif.")
+    rtol = max(rtol or 0.0, default_rtol(A.shape))
 
     gram = A.T @ A
     gram = 0.5 * (gram + gram.T)
@@ -93,7 +93,17 @@ def svd(
     sigma = np.sqrt(gamma[:rank])
     U = (A @ V_r) / sigma if rank else np.zeros((N, 0))
 
-    return SVDResult(U=U, sigma=sigma, V=V_r, gamma=gamma, tol=tol)
+    result = SVDResult(U=U, sigma=sigma, V=V_r, gamma=gamma, tol=tol)
+    positive = np.clip(gamma, 0.0, None)
+    total = float(positive.sum())
+    truncation = float(np.sqrt(positive[rank:].sum() / total)) if total > 0 else 0.0
+    ortho = orthonormality_error(U)
+    recon = reconstruction_error(A, result)
+    if ortho > ACCURACY_TOL or recon > truncation + ACCURACY_TOL:
+        raise RuntimeError(
+            f"Hasil SVD tidak akurat: max|UᵀU − I| = {ortho:.1e}, ‖A − UΣVᵀ‖/‖A‖ = {recon:.1e}."
+        )
+    return result
 
 
 def orthonormality_error(Q: np.ndarray) -> float:
