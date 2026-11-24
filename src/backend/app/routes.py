@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import logging
 import math
 from dataclasses import dataclass, field
@@ -11,10 +12,11 @@ from types import ModuleType
 from typing import TYPE_CHECKING, Annotated
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
 from PIL import Image, UnidentifiedImageError
-from pydantic import BaseModel, StrictBool, StrictFloat, StrictInt
+from pydantic import BaseModel, ConfigDict, StrictBool, StrictFloat, StrictInt
+from pydantic.alias_generators import to_camel
 
 from eigenfaces import validate_k
 
@@ -26,6 +28,7 @@ IMAGE_FORMATS = ("PNG", "JPEG")
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
+
 @dataclass(frozen=True)
 class Runtime:
     dataset: ModuleType
@@ -33,77 +36,107 @@ class Runtime:
     store: ModelStore
     write_lock: Lock = field(default_factory=Lock, init=False)
 
+
 class SettingsRequest(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
     k: StrictInt
     tau: StrictInt | StrictFloat | None = None
-    rejectUnknown: StrictBool
+    reject_unknown: StrictBool
+
 
 def _runtime(request: Request) -> Runtime:
     runtime = request.app.state.runtime
     if runtime is None:
-        raise HTTPException(status_code=503, detail="Runtime Eigenfaces belum tersedia.")
+        raise HTTPException(status_code=500, detail="Runtime Eigenfaces belum tersedia.")
     return runtime
+
 
 def _snapshot(runtime: Runtime) -> Snapshot:
     snapshot = runtime.store.current
     if snapshot is None:
-        raise HTTPException(status_code=503, detail="Model belum siap digunakan.")
+        reason = getattr(runtime.store, "error", "")
+        detail = f"Model belum siap digunakan. {reason}" if reason else "Model belum siap digunakan."
+        raise HTTPException(status_code=500, detail=detail)
     return snapshot
+
 
 def _positive_tau(value: float | None) -> float | None:
     if value is None or not math.isfinite(value) or value <= 0:
         return None
     return float(value)
 
+
 def _model_number(value) -> float:
     result = float(value)
     if not math.isfinite(result):
-        raise HTTPException(status_code=503, detail="Model menghasilkan nilai yang tidak valid.")
+        raise HTTPException(status_code=500, detail="Model menghasilkan nilai yang tidak valid.")
     return result
+
 
 def _status(snapshot: Snapshot) -> dict:
     return {
         "version": int(snapshot.version),
         "k": int(snapshot.k),
-        "tau": _positive_tau(snapshot.tau),
+        "tau": _model_number(snapshot.tau),
         "rejectUnknown": bool(snapshot.reject_unknown),
         "imageCount": len(snapshot.paths),
         "subjectCount": len(set(snapshot.labels)),
         "rank": int(snapshot.rank),
         "eta": _model_number(snapshot.eta),
-        "etaCurve": [_model_number(value) for value in snapshot.eta_by_k],
+        "etaByK": [round(_model_number(value), 6) for value in snapshot.eta_by_k],
     }
+
 
 def _image_url(runtime: Runtime, path: Path) -> str:
     return quote(runtime.dataset.image_url(path), safe="/")
 
+
+def _data_uri(image: Image.Image) -> str:
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
+
+
+def _render_vector(runtime: Runtime, vector, shape: tuple[int, int]) -> str:
+    with runtime.engine.to_image(vector, shape) as rendered:
+        return _data_uri(rendered)
+
+
 def _read_image(upload: UploadFile) -> Image.Image:
+    name = upload.filename or "berkas"
     upload.file.seek(0)
     content = upload.file.read(MAX_IMAGE_BYTES + 1)
     if len(content) > MAX_IMAGE_BYTES:
-        raise HTTPException(status_code=413, detail="Ukuran citra melebihi batas 5 MiB.")
+        raise HTTPException(status_code=400, detail=f'"{name}" lebih dari 5 MB.')
     if not content:
-        raise HTTPException(status_code=400, detail="Berkas citra kosong.")
+        raise HTTPException(status_code=400, detail=f'"{name}" kosong.')
 
     try:
         with Image.open(BytesIO(content), formats=IMAGE_FORMATS) as image:
             limit = Image.MAX_IMAGE_PIXELS
             if limit is not None and image.width * image.height > limit:
-                raise HTTPException(status_code=413, detail="Dimensi citra terlalu besar.")
+                raise HTTPException(status_code=400, detail=f'Dimensi "{name}" terlalu besar.')
             image.verify()
         with Image.open(BytesIO(content), formats=IMAGE_FORMATS) as image:
             image.load()
             return image.copy()
     except Image.DecompressionBombError as exc:
-        raise HTTPException(status_code=413, detail="Dimensi citra terlalu besar.") from exc
+        raise HTTPException(status_code=400, detail=f'Dimensi "{name}" terlalu besar.') from exc
     except (UnidentifiedImageError, OSError, ValueError, SyntaxError, OverflowError) as exc:
-        raise HTTPException(status_code=400, detail="Berkas harus berupa citra PNG atau JPEG yang dapat dibaca.") from exc
+        raise HTTPException(
+            status_code=400,
+            detail=f'"{name}" harus berupa citra PNG atau JPEG yang dapat dibaca.',
+        ) from exc
+
 
 RuntimeDependency = Annotated[Runtime, Depends(_runtime)]
+
 
 @router.get("/status")
 def status(runtime: RuntimeDependency):
     return _status(_snapshot(runtime))
+
 
 @router.get("/subjects")
 def subjects(runtime: RuntimeDependency):
@@ -116,6 +149,7 @@ def subjects(runtime: RuntimeDependency):
         for subject_id, paths in grouped.items()
     ]
 
+
 @router.get("/subjects/{id}")
 def subject(id: str, runtime: RuntimeDependency):
     snapshot = _snapshot(runtime)
@@ -125,8 +159,9 @@ def subject(id: str, runtime: RuntimeDependency):
         if label == id
     ]
     if not images:
-        raise HTTPException(status_code=404, detail="Subjek tidak ditemukan.")
+        raise HTTPException(status_code=404, detail=f'Subjek "{id}" tidak ditemukan.')
     return {"id": id, "images": images}
+
 
 @router.get("/images/{image_path:path}", response_class=FileResponse)
 def image(image_path: str, runtime: RuntimeDependency):
@@ -141,83 +176,139 @@ def image(image_path: str, runtime: RuntimeDependency):
         raise HTTPException(status_code=404, detail="Citra tidak ditemukan.")
     return FileResponse(path, media_type="image/png" if path.suffix.lower() == ".png" else "image/jpeg")
 
+
 @router.post("/recognize")
-def recognize(runtime: RuntimeDependency, file: Annotated[list[UploadFile], File()]):
-    if len(file) != 1:
+def recognize(runtime: RuntimeDependency, image: Annotated[list[UploadFile], File()]):
+    if len(image) != 1:
         raise HTTPException(status_code=400, detail="Unggah tepat satu citra wajah.")
     snapshot = _snapshot(runtime)
     tau = _positive_tau(snapshot.tau)
     if snapshot.reject_unknown and tau is None:
-        raise HTTPException(status_code=503, detail="Pengaturan ambang model tidak valid.")
+        raise HTTPException(status_code=500, detail="Pengaturan ambang model tidak valid.")
 
-    started = perf_counter()
-    with _read_image(file[0]) as query:
+    with _read_image(image[0]) as query:
+        started = perf_counter()
         vector = runtime.engine.preprocess(query)
-    result = snapshot.index.match(vector, tau=tau if snapshot.reject_unknown else None)
-    elapsed = (perf_counter() - started) * 1000
+        result = snapshot.index.match(vector, tau=tau if snapshot.reject_unknown else None)
+        elapsed = round((perf_counter() - started) * 1000, 2)
+
     return {
         "subjectId": snapshot.labels[result.index],
         "matchImage": _image_url(runtime, snapshot.paths[result.index]),
         "distance": _model_number(result.distance),
         "recognized": bool(result.recognized),
-        "tau": tau,
+        "tau": _model_number(snapshot.tau),
         "rejectUnknown": bool(snapshot.reject_unknown),
         "k": int(snapshot.k),
         "eta": _model_number(snapshot.eta),
         "timeMs": elapsed,
     }
 
+
 def _target_subject(runtime: Runtime, subject_id: str | None, new_subject: str | None) -> str:
     subjects_by_id = runtime.dataset.subjects()
     if new_subject is not None:
         label = new_subject.strip()
+        if not label:
+            raise HTTPException(status_code=400, detail="Nama subjek baru tidak boleh kosong.")
         if not runtime.dataset.valid_name(label):
-            raise HTTPException(status_code=400, detail="Nama subjek baru tidak valid.")
+            raise HTTPException(
+                status_code=400,
+                detail="Nama subjek hanya boleh berisi huruf, angka, spasi, titik, _ dan -.",
+            )
         if any(existing.casefold() == label.casefold() for existing in subjects_by_id):
-            raise HTTPException(status_code=400, detail="Nama subjek sudah terdaftar.")
+            raise HTTPException(
+                status_code=400,
+                detail=f'Subjek "{label}" sudah terdaftar. Pilih "Subjek terdaftar".',
+            )
         if runtime.dataset.is_flat() and ("_" in label or "-" in label):
-            raise HTTPException(status_code=400, detail="Nama subjek pada dataset datar tidak boleh memuat _ atau -.")
+            raise HTTPException(
+                status_code=400,
+                detail="Nama subjek pada dataset datar tidak boleh memuat _ atau -.",
+            )
     else:
-        if subject_id is None or subject_id not in subjects_by_id:
-            raise HTTPException(status_code=404, detail="Subjek tujuan tidak ditemukan.")
-        label = subject_id
+        label = (subject_id or "").strip()
+        if not label:
+            raise HTTPException(status_code=400, detail="Pilih subjek tujuan terlebih dahulu.")
+        if label not in subjects_by_id:
+            raise HTTPException(status_code=404, detail=f'Subjek "{label}" tidak ditemukan.')
 
-    folder = runtime.dataset.ROOT / label
-    if folder.resolve() != folder or folder.parent != runtime.dataset.ROOT:
+    root = runtime.dataset.ROOT.resolve()
+    folder = (root / label).resolve()
+    if folder.parent != root:
         raise HTTPException(status_code=400, detail="Direktori subjek tidak valid.")
     return label
 
+
 async def _validate_subject_fields(request: Request) -> None:
     form = await request.form()
-    names = form.getlist("subjectId") + form.getlist("newSubject")
-    if len(names) != 1 or not isinstance(names[0], str) or not names[0].strip():
-        raise HTTPException(status_code=400, detail="Pilih tepat satu subjek terdaftar atau nama subjek baru.")
+    subject_ids = form.getlist("subjectId")
+    new_subjects = form.getlist("newSubject")
+    if len(subject_ids) + len(new_subjects) != 1:
+        raise HTTPException(
+            status_code=400,
+            detail="Pilih tepat satu subjek terdaftar atau nama subjek baru.",
+        )
+    if new_subjects:
+        value = new_subjects[0]
+        if not isinstance(value, str) or not value.strip():
+            raise HTTPException(status_code=400, detail="Nama subjek baru tidak boleh kosong.")
+    else:
+        value = subject_ids[0]
+        if not isinstance(value, str) or not value.strip():
+            raise HTTPException(status_code=400, detail="Pilih subjek tujuan terlebih dahulu.")
 
-@router.post("/dataset", dependencies=[Depends(_validate_subject_fields)])
+
+@router.post("/dataset", status_code=201, dependencies=[Depends(_validate_subject_fields)])
 def add_images(
     runtime: RuntimeDependency,
-    files: Annotated[list[UploadFile], File()],
+    images: Annotated[list[UploadFile], File()],
     subjectId: Annotated[str | None, Form()] = None,
     newSubject: Annotated[str | None, Form()] = None,
 ):
-    if not files:
-        raise HTTPException(status_code=400, detail="Unggah minimal satu citra wajah.")
+    if not images:
+        raise HTTPException(status_code=400, detail="Pilih minimal satu citra wajah.")
 
-    # Keep one decoded image in memory while validating a batch before the first save.
-    for file in files:
-        _read_image(file).close()
+    # Validate the entire batch before writing any file to disk.
+    for upload in images:
+        _read_image(upload).close()
 
     with runtime.write_lock:
         label = _target_subject(runtime, subjectId, newSubject)
-        for number, file in enumerate(files):
-            with _read_image(file) as image, image.convert("RGB") as rgb:
+        for number, upload in enumerate(images):
+            with _read_image(upload) as decoded, decoded.convert("RGB") as rgb:
                 runtime.dataset.save_upload(label, rgb, number)
 
         updated = runtime.store.train()
         if updated is None:
-            logger.error("Pelatihan ulang gagal: %s", runtime.store.error)
-            raise HTTPException(status_code=503, detail="Model gagal diperbarui setelah citra disimpan.")
-        return {"subjectId": label, "added": len(files), "status": _status(updated)}
+            reason = getattr(runtime.store, "error", "")
+            logger.error("Pelatihan ulang gagal: %s", reason)
+            detail = (
+                f"Citra tersimpan, tetapi model gagal dibentuk. {reason}"
+                if reason
+                else "Model gagal diperbarui setelah citra disimpan."
+            )
+            raise HTTPException(status_code=500, detail=detail)
+        return {"subjectId": label, "added": len(images), "status": _status(updated)}
+
+
+@router.get("/eigenfaces")
+def eigenfaces(runtime: RuntimeDependency, count: Annotated[int, Query(ge=1, le=64)] = 16):
+    snapshot = _snapshot(runtime)
+    model = snapshot.model
+    total = min(count, snapshot.rank)
+    return {
+        "meanFace": _render_vector(runtime, model.mean, model.shape),
+        "items": [
+            {
+                "index": i + 1,
+                "sigma": round(_model_number(model.sigmas[i]), 3),
+                "image": _render_vector(runtime, model.U[:, i], model.shape),
+            }
+            for i in range(total)
+        ],
+    }
+
 
 @router.put("/settings")
 def settings(body: SettingsRequest, runtime: RuntimeDependency):
@@ -226,17 +317,21 @@ def settings(body: SettingsRequest, runtime: RuntimeDependency):
         try:
             k = validate_k(body.k, snapshot.rank)
         except ValueError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         try:
             submitted = float(body.tau) if body.tau is not None else None
         except OverflowError as exc:
-            raise HTTPException(status_code=422, detail="Ambang τ harus berupa angka hingga yang positif.") from exc
-        tau = _positive_tau(submitted)
-        if not body.rejectUnknown and submitted in (None, 0):
-            tau = _positive_tau(snapshot.tau)
-        if tau is None:
-            raise HTTPException(status_code=422, detail="Ambang τ harus berupa angka hingga yang positif.")
+            raise HTTPException(status_code=400, detail="Ambang τ harus lebih besar dari 0.") from exc
 
-        updated = runtime.store.update_settings(k, tau, body.rejectUnknown)
+        tau = _positive_tau(submitted)
+        if body.reject_unknown:
+            if tau is None:
+                raise HTTPException(status_code=400, detail="Ambang τ harus lebih besar dari 0.")
+        elif tau is None:
+            tau = _positive_tau(snapshot.tau)
+            if tau is None:
+                raise HTTPException(status_code=400, detail="Ambang τ harus lebih besar dari 0.")
+
+        updated = runtime.store.update_settings(k, tau, body.reject_unknown)
         return _status(updated)
