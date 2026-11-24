@@ -1,6 +1,7 @@
 data/*
 !data/.gitkeep
 !data/train/
+!data/validation/
 node_modules/
 dist/
 __pycache__/
