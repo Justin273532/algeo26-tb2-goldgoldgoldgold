@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import Equation from '../components/Equation.jsx';
 import PageHead from '../components/PageHead.jsx';
 import StatRows from '../components/StatRows.jsx';
-import { getEigenfaces } from '../mock/api.js';
+import { getEigenfaces } from '../api.js';
 import { useModel } from '../context/ModelContext.jsx';
 import { num, pct } from '../format.js';
 

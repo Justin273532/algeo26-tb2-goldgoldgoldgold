@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import Equation from '../components/Equation.jsx';
 import PageHead from '../components/PageHead.jsx';
 import StatRows from '../components/StatRows.jsx';
-import { etaFor, saveSettings } from '../mock/api.js';
+import { saveSettings } from '../api.js';
 import { useModel } from '../context/ModelContext.jsx';
 import { num, pct, texNum } from '../format.js';
 
@@ -75,7 +75,8 @@ export default function Settings() {
               <p className="error-text">{kError}</p>
             ) : (
               <p className="hint">
-                Valid: 1–{rank} · <i>η</i>(<i>k</i>) = {pct(etaFor(kNum))}
+                Valid: 1–{rank} · <i>η</i>(<i>k</i>) ={' '}
+                {status?.etaByK?.[kNum - 1] != null ? pct(status.etaByK[kNum - 1]) : '–'}
               </p>
             )}
           </label>
