@@ -12,7 +12,7 @@ export default function Equation({ tex, number, children, size = 'md' }) {
         <span className={`eq-math ${size === 'lg' ? 'eq-lg' : ''}`} dangerouslySetInnerHTML={{ __html: html }} />
         {children && <div className="mt-1 text-[14.5px] text-ink-2">{children}</div>}
       </div>
-      {number != null && <span className="shrink-0 font-serif text-base">({number})</span>}
+      {number != null && <span className="shrink-0 font-mono text-base">({number})</span>}
     </div>
   );
 }

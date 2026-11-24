@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar.jsx';
-import Footer from './components/Footer.jsx';
 import Subjects from './pages/Subjects.jsx';
 import SubjectDetail from './pages/SubjectDetail.jsx';
 import Recognize from './pages/Recognize.jsx';
@@ -33,7 +32,6 @@ export default function App() {
           </Routes>
         </div>
       </main>
-      <Footer />
     </div>
   );
 }

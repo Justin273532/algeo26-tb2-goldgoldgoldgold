@@ -9,7 +9,7 @@ const base = {
 
 export const LogoMark = () => (
   <svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true">
-    <rect width="32" height="32" rx="2" fill="#1d4ed8" />
+    <rect width="32" height="32" rx="2" fill="#006ddd" />
     <circle cx="16" cy="16" r="9" fill="none" stroke="#fff" strokeWidth="2" />
     <circle cx="13" cy="14.5" r="1.3" fill="#fff" />
     <circle cx="19" cy="14.5" r="1.3" fill="#fff" />
@@ -41,8 +41,27 @@ export const ArrowRight = () => (
   </svg>
 );
 
-export const CloseIcon = () => (
-  <svg viewBox="0 0 24 24" width="14" height="14" {...base} strokeWidth="2.2">
+export const MenuIcon = () => (
+  <svg viewBox="0 0 24 24" width="20" height="20" {...base} strokeWidth="2">
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </svg>
+);
+
+export const SunIcon = () => (
+  <svg viewBox="0 0 24 24" width="20" height="20" {...base} strokeWidth="2">
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+  </svg>
+);
+
+export const MoonIcon = () => (
+  <svg viewBox="0 0 24 24" width="20" height="20" {...base} strokeWidth="2">
+    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+  </svg>
+);
+
+export const CloseIcon =({ size = 14 }) => (
+  <svg viewBox="0 0 24 24" width={size} height={size} {...base} strokeWidth="2.2">
     <path d="M6 6l12 12M18 6 6 18" />
   </svg>
 );

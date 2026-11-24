@@ -97,11 +97,11 @@ export default function Eigenfaces() {
               {e.image && <img src={e.image} alt={`Eigenface ${e.index}`} loading="lazy" />}
             </div>
             <div className="mt-2 flex flex-col items-start text-[12.5px] whitespace-nowrap text-ink-2 sm:flex-row sm:items-baseline sm:justify-between sm:gap-1">
-              <span className="font-serif text-sm text-ink">
+              <span className="text-sm text-ink">
                 <i>u</i>
                 <sub>{e.index}</sub>
               </span>
-              {e.sigma != null && <span>σ = {num(e.sigma)}</span>}
+              {e.sigma != null && <span className="font-mono">σ = {num(e.sigma)}</span>}
             </div>
           </li>
         ))}
