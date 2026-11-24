@@ -1,6 +1,5 @@
 import { NavLink, Link } from 'react-router-dom';
 import { LogoMark } from './Icons.jsx';
-import { useModel } from '../context/ModelContext.jsx';
 
 const links = [
   { to: '/', label: 'Subjek', end: true },
@@ -9,39 +8,6 @@ const links = [
   { to: '/eigenfaces', label: 'Eigenfaces' },
   { to: '/pengaturan', label: 'Pengaturan' },
 ];
-
-const dotColor = {
-  ready: 'bg-brand',
-  busy: 'bg-amber-500 animate-pulse',
-  error: 'bg-danger',
-};
-
-function ModelBadge() {
-  const { status, updating, error } = useModel();
-  let state = 'ready';
-  let label = 'Model siap';
-  if (error) {
-    state = 'error';
-    label = 'Model belum siap';
-  } else if (updating) {
-    state = 'busy';
-    label = 'Memperbarui model…';
-  } else if (!status) {
-    state = 'busy';
-    label = 'Memuat model…';
-  }
-  return (
-    <div className="ml-auto flex items-center gap-2 text-[13.5px] whitespace-nowrap" role="status" aria-live="polite">
-      <span className={`size-[9px] shrink-0 ${dotColor[state]}`} aria-hidden="true" />
-      <strong>{label}</strong>
-      {status && !updating && !error && (
-        <span className="hidden text-ink-2 sm:inline">
-          — v{status.version}, <i>k</i> = {status.k}, {status.imageCount} citra
-        </span>
-      )}
-    </div>
-  );
-}
 
 const linkClass = ({ isActive }) =>
   `-mb-px flex items-center border-b-2 text-[15.5px] whitespace-nowrap no-underline transition-colors hover:text-brand ${
@@ -70,7 +36,6 @@ export default function Navbar() {
             </NavLink>
           ))}
         </nav>
-        <ModelBadge />
       </div>
     </header>
   );
