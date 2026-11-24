@@ -4,7 +4,7 @@ import Dropzone from '../components/Dropzone.jsx';
 import PageHead from '../components/PageHead.jsx';
 import StatRows from '../components/StatRows.jsx';
 import { CloseIcon } from '../components/Icons.jsx';
-import { addImages, getSubjects } from '../mock/api.js';
+import { addImages, getSubjects } from '../api.js';
 import { useModel } from '../context/ModelContext.jsx';
 import { checkImageFile, decodeImage } from '../format.js';
 

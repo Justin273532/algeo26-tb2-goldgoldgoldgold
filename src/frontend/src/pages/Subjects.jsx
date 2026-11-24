@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PageHead from '../components/PageHead.jsx';
 import Pagination from '../components/Pagination.jsx';
-import { getSubjects } from '../mock/api.js';
+import { getSubjects } from '../api.js';
 import { useModel } from '../context/ModelContext.jsx';
 
 const PER_PAGE = 20;
@@ -35,7 +35,7 @@ export default function Subjects() {
     <>
       <PageHead
         title="Daftar Subjek"
-        lead={subjects ? `${subjects.length} subjek dan ${imageCount} citra training.` : 'Memuat subjek…'}
+        lead={subjects ? `${subjects.length} subjek dan ${imageCount} citra training.` : error ? '' : 'Memuat subjek…'}
       >
         <div className="flex w-full gap-3.5 sm:w-auto">
           <Link to="/kenali" className="btn btn-lg flex-1 px-3.5 whitespace-nowrap sm:flex-none sm:px-6">

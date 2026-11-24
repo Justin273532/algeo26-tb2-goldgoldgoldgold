@@ -5,6 +5,7 @@ node_modules/
 dist/
 __pycache__/
 *.pyc
+.venv/
 .env
 .env.*
 !.env.example

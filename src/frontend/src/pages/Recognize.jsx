@@ -3,7 +3,7 @@ import Dropzone from '../components/Dropzone.jsx';
 import Equation from '../components/Equation.jsx';
 import StatRows from '../components/StatRows.jsx';
 import { ArrowRight } from '../components/Icons.jsx';
-import { recognize } from '../mock/api.js';
+import { recognize } from '../api.js';
 import { useModel } from '../context/ModelContext.jsx';
 import { checkImageFile, decodeImage, num, pct, texNum } from '../format.js';
 
@@ -42,7 +42,7 @@ export default function Recognize() {
   const run = async () => {
     if (!file) return;
     if (!status || modelError) {
-      setError('Model belum siap digunakan. Coba lagi sebentar.');
+      setError(modelError || 'Model belum siap digunakan. Coba lagi sebentar.');
       return;
     }
     setBusy(true);
@@ -68,7 +68,7 @@ export default function Recognize() {
         <p className="mt-3.5 mb-8 text-[17px] text-ink-2">Unggah satu citra wajah yang sudah dipotong.</p>
 
         <Dropzone
-          title="Seret satu citra wajah ke sini"
+          title="Unggah citra wajah ke sini"
           onFiles={choose}
           preview={
             file && (
@@ -76,7 +76,7 @@ export default function Recognize() {
                 <img src={preview} alt="" className="h-[90px] w-[72px] shrink-0 border border-line-soft object-cover" />
                 <div>
                   <p className="text-[14.5px] font-semibold break-all">{file.name}</p>
-                  <p className="mt-1 text-[12.5px] text-ink-2">Klik atau seret untuk mengganti</p>
+                  <p className="mt-1 text-[12.5px] text-ink-2">Klik untuk mengganti</p>
                 </div>
               </div>
             )

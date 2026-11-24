@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import PageHead from '../components/PageHead.jsx';
 import { ChevronLeft } from '../components/Icons.jsx';
-import { getSubject } from '../mock/api.js';
+import { getSubject } from '../api.js';
 
 export default function SubjectDetail() {
   const { id } = useParams();
