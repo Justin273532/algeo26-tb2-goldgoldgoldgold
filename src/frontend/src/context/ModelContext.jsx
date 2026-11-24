@@ -1,12 +1,17 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { getStatus } from '../mock/api.js';
+import { getStatus } from '../api.js';
 
 const ModelContext = createContext(null);
 
 export function ModelProvider({ children }) {
-  const [status, setStatus] = useState(null);
+  const [status, setStatusRaw] = useState(null);
   const [updating, setUpdating] = useState(false);
   const [error, setError] = useState('');
+
+  const setStatus = useCallback((next) => {
+    setStatusRaw(next);
+    setError('');
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
