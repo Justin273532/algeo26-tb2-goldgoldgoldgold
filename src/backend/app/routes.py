@@ -15,10 +15,20 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
 from PIL import Image, UnidentifiedImageError
-from pydantic import BaseModel, ConfigDict, StrictBool, StrictFloat, StrictInt
-from pydantic.alias_generators import to_camel
+from pydantic import StrictBool, StrictFloat, StrictInt
 
 from eigenfaces import validate_k
+
+from .schemas import (
+    AddResult,
+    Eigenface,
+    EigenfaceGallery,
+    RecognizeResult,
+    SettingsIn,
+    Status,
+    SubjectDetail,
+    SubjectSummary,
+)
 
 if TYPE_CHECKING:
     from .state import ModelStore, Snapshot
@@ -35,9 +45,7 @@ class Runtime:
     store: ModelStore
     write_lock: Lock = field(default_factory=Lock, init=False)
 
-class SettingsRequest(BaseModel):
-    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
-
+class SettingsRequest(SettingsIn):
     k: StrictInt
     tau: StrictInt | StrictFloat | None = None
     reject_unknown: StrictBool
@@ -67,18 +75,18 @@ def _model_number(value) -> float:
         raise HTTPException(status_code=500, detail="Model menghasilkan nilai yang tidak valid.")
     return result
 
-def _status(snapshot: Snapshot) -> dict:
-    return {
-        "version": int(snapshot.version),
-        "k": int(snapshot.k),
-        "tau": _model_number(snapshot.tau),
-        "rejectUnknown": bool(snapshot.reject_unknown),
-        "imageCount": len(snapshot.paths),
-        "subjectCount": len(set(snapshot.labels)),
-        "rank": int(snapshot.rank),
-        "eta": _model_number(snapshot.eta),
-        "etaByK": [round(_model_number(value), 6) for value in snapshot.eta_by_k],
-    }
+def _status(snapshot: Snapshot) -> Status:
+    return Status(
+        version=int(snapshot.version),
+        k=int(snapshot.k),
+        tau=_model_number(snapshot.tau),
+        reject_unknown=bool(snapshot.reject_unknown),
+        image_count=len(snapshot.paths),
+        subject_count=len(set(snapshot.labels)),
+        rank=int(snapshot.rank),
+        eta=_model_number(snapshot.eta),
+        eta_by_k=[round(_model_number(value), 6) for value in snapshot.eta_by_k],
+    )
 
 def _image_url(runtime: Runtime, path: Path) -> str:
     return quote(runtime.dataset.image_url(path), safe="/")
@@ -120,23 +128,23 @@ def _read_image(upload: UploadFile) -> Image.Image:
 
 RuntimeDependency = Annotated[Runtime, Depends(_runtime)]
 
-@router.get("/status")
-def status(runtime: RuntimeDependency):
+@router.get("/status", response_model=Status)
+def status(runtime: RuntimeDependency) -> Status:
     return _status(_snapshot(runtime))
 
-@router.get("/subjects")
-def subjects(runtime: RuntimeDependency):
+@router.get("/subjects", response_model=list[SubjectSummary])
+def subjects(runtime: RuntimeDependency) -> list[SubjectSummary]:
     snapshot = _snapshot(runtime)
     grouped: dict[str, list[Path]] = {}
     for subject_id, path in zip(snapshot.labels, snapshot.paths):
         grouped.setdefault(subject_id, []).append(path)
     return [
-        {"id": subject_id, "count": len(paths), "cover": _image_url(runtime, paths[0])}
+        SubjectSummary(id=subject_id, count=len(paths), cover=_image_url(runtime, paths[0]))
         for subject_id, paths in grouped.items()
     ]
 
-@router.get("/subjects/{id}")
-def subject(id: str, runtime: RuntimeDependency):
+@router.get("/subjects/{id}", response_model=SubjectDetail)
+def subject(id: str, runtime: RuntimeDependency) -> SubjectDetail:
     snapshot = _snapshot(runtime)
     images = [
         _image_url(runtime, path)
@@ -145,7 +153,7 @@ def subject(id: str, runtime: RuntimeDependency):
     ]
     if not images:
         raise HTTPException(status_code=404, detail=f'Subjek "{id}" tidak ditemukan.')
-    return {"id": id, "images": images}
+    return SubjectDetail(id=id, images=images)
 
 
 @router.get("/images/{image_path:path}", response_class=FileResponse)
@@ -162,8 +170,8 @@ def image(image_path: str, runtime: RuntimeDependency):
     return FileResponse(path, media_type="image/png" if path.suffix.lower() == ".png" else "image/jpeg")
 
 
-@router.post("/recognize")
-def recognize(runtime: RuntimeDependency, image: Annotated[list[UploadFile], File()]):
+@router.post("/recognize", response_model=RecognizeResult)
+def recognize(runtime: RuntimeDependency, image: Annotated[list[UploadFile], File()]) -> RecognizeResult:
     if len(image) != 1:
         raise HTTPException(status_code=400, detail="Unggah tepat satu citra wajah.")
     snapshot = _snapshot(runtime)
@@ -177,17 +185,17 @@ def recognize(runtime: RuntimeDependency, image: Annotated[list[UploadFile], Fil
         result = snapshot.index.match(vector, tau=tau if snapshot.reject_unknown else None)
         elapsed = round((perf_counter() - started) * 1000, 2)
 
-    return {
-        "subjectId": snapshot.labels[result.index],
-        "matchImage": _image_url(runtime, snapshot.paths[result.index]),
-        "distance": _model_number(result.distance),
-        "recognized": bool(result.recognized),
-        "tau": _model_number(snapshot.tau),
-        "rejectUnknown": bool(snapshot.reject_unknown),
-        "k": int(snapshot.k),
-        "eta": _model_number(snapshot.eta),
-        "timeMs": elapsed,
-    }
+    return RecognizeResult(
+        subject_id=snapshot.labels[result.index],
+        match_image=_image_url(runtime, snapshot.paths[result.index]),
+        distance=_model_number(result.distance),
+        recognized=bool(result.recognized),
+        tau=_model_number(snapshot.tau),
+        reject_unknown=bool(snapshot.reject_unknown),
+        k=int(snapshot.k),
+        eta=_model_number(snapshot.eta),
+        time_ms=elapsed,
+    )
 
 def _target_subject(runtime: Runtime, subject_id: str | None, new_subject: str | None) -> str:
     subjects_by_id = runtime.dataset.subjects()
@@ -241,13 +249,18 @@ async def _validate_subject_fields(request: Request) -> None:
         if not isinstance(value, str) or not value.strip():
             raise HTTPException(status_code=400, detail="Pilih subjek tujuan terlebih dahulu.")
 
-@router.post("/dataset", status_code=201, dependencies=[Depends(_validate_subject_fields)])
+@router.post(
+    "/dataset",
+    response_model=AddResult,
+    status_code=201,
+    dependencies=[Depends(_validate_subject_fields)],
+)
 def add_images(
     runtime: RuntimeDependency,
     images: Annotated[list[UploadFile], File()],
     subjectId: Annotated[str | None, Form()] = None,
     newSubject: Annotated[str | None, Form()] = None,
-):
+) -> AddResult:
     if not images:
         raise HTTPException(status_code=400, detail="Pilih minimal satu citra wajah.")
     for upload in images:
@@ -267,27 +280,29 @@ def add_images(
                 else "Model gagal diperbarui setelah citra disimpan."
             )
             raise HTTPException(status_code=500, detail=detail)
-        return {"subjectId": label, "added": len(images), "status": _status(updated)}
+        return AddResult(subject_id=label, added=len(images), status=_status(updated))
 
-@router.get("/eigenfaces")
-def eigenfaces(runtime: RuntimeDependency, count: Annotated[int, Query(ge=1, le=64)] = 16):
+@router.get("/eigenfaces", response_model=EigenfaceGallery)
+def eigenfaces(
+    runtime: RuntimeDependency, count: Annotated[int, Query(ge=1, le=64)] = 16
+) -> EigenfaceGallery:
     snapshot = _snapshot(runtime)
     model = snapshot.model
     total = min(count, snapshot.rank)
-    return {
-        "meanFace": _render_vector(runtime, model.mean, model.shape),
-        "items": [
-            {
-                "index": i + 1,
-                "sigma": round(_model_number(model.sigmas[i]), 3),
-                "image": _render_vector(runtime, model.U[:, i], model.shape),
-            }
+    return EigenfaceGallery(
+        mean_face=_render_vector(runtime, model.mean, model.shape),
+        items=[
+            Eigenface(
+                index=i + 1,
+                sigma=round(_model_number(model.sigmas[i]), 3),
+                image=_render_vector(runtime, model.U[:, i], model.shape),
+            )
             for i in range(total)
         ],
-    }
+    )
 
-@router.put("/settings")
-def settings(body: SettingsRequest, runtime: RuntimeDependency):
+@router.put("/settings", response_model=Status)
+def settings(body: SettingsRequest, runtime: RuntimeDependency) -> Status:
     with runtime.write_lock:
         snapshot = _snapshot(runtime)
         try:
