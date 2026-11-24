@@ -22,13 +22,11 @@ FIELD_MESSAGES = {
     "count": "Jumlah eigenface harus 1-64.",
 }
 
-
 def _load_runtime() -> Runtime:
     from . import dataset, engine
     from .state import store
 
     return Runtime(dataset, engine, store)
-
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
@@ -50,11 +48,9 @@ async def lifespan(application: FastAPI):
                 logger.error("Inisialisasi model gagal: %s", runtime.store.error)
     yield
 
-
 app = FastAPI(title="EigenTsar API", lifespan=lifespan)
 app.state.runtime = None
 app.include_router(router, prefix="/api")
-
 
 @app.exception_handler(RequestValidationError)
 async def invalid_request(request: Request, error: RequestValidationError):
@@ -73,7 +69,6 @@ async def invalid_request(request: Request, error: RequestValidationError):
     detail = " ".join(dict.fromkeys(messages)) or "Format permintaan tidak valid."
     return JSONResponse({"detail": detail}, status_code=400)
 
-
 @app.exception_handler(StarletteHTTPException)
 async def http_error(request: Request, error: StarletteHTTPException):
     code = error.status_code
@@ -85,7 +80,6 @@ async def http_error(request: Request, error: StarletteHTTPException):
     elif code != error.status_code:
         detail = "Permintaan tidak valid." if code == 400 else "Terjadi kesalahan di server."
     return JSONResponse({"detail": detail}, status_code=code)
-
 
 @app.exception_handler(Exception)
 async def unexpected_error(request: Request, error: Exception):

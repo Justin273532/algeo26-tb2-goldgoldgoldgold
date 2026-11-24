@@ -28,14 +28,12 @@ IMAGE_FORMATS = ("PNG", "JPEG")
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-
 @dataclass(frozen=True)
 class Runtime:
     dataset: ModuleType
     engine: ModuleType
     store: ModelStore
     write_lock: Lock = field(default_factory=Lock, init=False)
-
 
 class SettingsRequest(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
@@ -44,13 +42,11 @@ class SettingsRequest(BaseModel):
     tau: StrictInt | StrictFloat | None = None
     reject_unknown: StrictBool
 
-
 def _runtime(request: Request) -> Runtime:
     runtime = request.app.state.runtime
     if runtime is None:
         raise HTTPException(status_code=500, detail="Runtime Eigenfaces belum tersedia.")
     return runtime
-
 
 def _snapshot(runtime: Runtime) -> Snapshot:
     snapshot = runtime.store.current
@@ -60,19 +56,16 @@ def _snapshot(runtime: Runtime) -> Snapshot:
         raise HTTPException(status_code=500, detail=detail)
     return snapshot
 
-
 def _positive_tau(value: float | None) -> float | None:
     if value is None or not math.isfinite(value) or value <= 0:
         return None
     return float(value)
-
 
 def _model_number(value) -> float:
     result = float(value)
     if not math.isfinite(result):
         raise HTTPException(status_code=500, detail="Model menghasilkan nilai yang tidak valid.")
     return result
-
 
 def _status(snapshot: Snapshot) -> dict:
     return {
@@ -87,21 +80,17 @@ def _status(snapshot: Snapshot) -> dict:
         "etaByK": [round(_model_number(value), 6) for value in snapshot.eta_by_k],
     }
 
-
 def _image_url(runtime: Runtime, path: Path) -> str:
     return quote(runtime.dataset.image_url(path), safe="/")
-
 
 def _data_uri(image: Image.Image) -> str:
     buffer = BytesIO()
     image.save(buffer, format="PNG")
     return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
 
-
 def _render_vector(runtime: Runtime, vector, shape: tuple[int, int]) -> str:
     with runtime.engine.to_image(vector, shape) as rendered:
         return _data_uri(rendered)
-
 
 def _read_image(upload: UploadFile) -> Image.Image:
     name = upload.filename or "berkas"
@@ -129,14 +118,11 @@ def _read_image(upload: UploadFile) -> Image.Image:
             detail=f'"{name}" harus berupa citra PNG atau JPEG yang dapat dibaca.',
         ) from exc
 
-
 RuntimeDependency = Annotated[Runtime, Depends(_runtime)]
-
 
 @router.get("/status")
 def status(runtime: RuntimeDependency):
     return _status(_snapshot(runtime))
-
 
 @router.get("/subjects")
 def subjects(runtime: RuntimeDependency):
@@ -148,7 +134,6 @@ def subjects(runtime: RuntimeDependency):
         {"id": subject_id, "count": len(paths), "cover": _image_url(runtime, paths[0])}
         for subject_id, paths in grouped.items()
     ]
-
 
 @router.get("/subjects/{id}")
 def subject(id: str, runtime: RuntimeDependency):
@@ -204,7 +189,6 @@ def recognize(runtime: RuntimeDependency, image: Annotated[list[UploadFile], Fil
         "timeMs": elapsed,
     }
 
-
 def _target_subject(runtime: Runtime, subject_id: str | None, new_subject: str | None) -> str:
     subjects_by_id = runtime.dataset.subjects()
     if new_subject is not None:
@@ -239,7 +223,6 @@ def _target_subject(runtime: Runtime, subject_id: str | None, new_subject: str |
         raise HTTPException(status_code=400, detail="Direktori subjek tidak valid.")
     return label
 
-
 async def _validate_subject_fields(request: Request) -> None:
     form = await request.form()
     subject_ids = form.getlist("subjectId")
@@ -258,7 +241,6 @@ async def _validate_subject_fields(request: Request) -> None:
         if not isinstance(value, str) or not value.strip():
             raise HTTPException(status_code=400, detail="Pilih subjek tujuan terlebih dahulu.")
 
-
 @router.post("/dataset", status_code=201, dependencies=[Depends(_validate_subject_fields)])
 def add_images(
     runtime: RuntimeDependency,
@@ -268,17 +250,13 @@ def add_images(
 ):
     if not images:
         raise HTTPException(status_code=400, detail="Pilih minimal satu citra wajah.")
-
-    # Validate the entire batch before writing any file to disk.
     for upload in images:
         _read_image(upload).close()
-
     with runtime.write_lock:
         label = _target_subject(runtime, subjectId, newSubject)
         for number, upload in enumerate(images):
             with _read_image(upload) as decoded, decoded.convert("RGB") as rgb:
                 runtime.dataset.save_upload(label, rgb, number)
-
         updated = runtime.store.train()
         if updated is None:
             reason = getattr(runtime.store, "error", "")
@@ -290,7 +268,6 @@ def add_images(
             )
             raise HTTPException(status_code=500, detail=detail)
         return {"subjectId": label, "added": len(images), "status": _status(updated)}
-
 
 @router.get("/eigenfaces")
 def eigenfaces(runtime: RuntimeDependency, count: Annotated[int, Query(ge=1, le=64)] = 16):
@@ -308,7 +285,6 @@ def eigenfaces(runtime: RuntimeDependency, count: Annotated[int, Query(ge=1, le=
             for i in range(total)
         ],
     }
-
 
 @router.put("/settings")
 def settings(body: SettingsRequest, runtime: RuntimeDependency):
