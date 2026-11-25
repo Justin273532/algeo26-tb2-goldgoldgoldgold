@@ -10,7 +10,7 @@ from PIL import Image
 
 from . import dataset, engine
 
-SETTINGS_PATH = Path(os.environ.get("SETTINGS_PATH", dataset.REPO_ROOT / "data" / "settings.json"))
+SETTINGS_PATH = Path(os.environ.get("SETTINGS_PATH") or dataset.repo_data("settings.json"))
 DEFAULT_SETTINGS = {"k": 50, "tau": 12.5, "rejectUnknown": True}
 
 @dataclass(frozen=True)

@@ -5,8 +5,10 @@ from pathlib import Path
 
 from PIL import Image
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-ROOT = Path(os.environ.get("DATASET_DIR", REPO_ROOT / "data" / "train")).resolve()
+def repo_data(*parts: str) -> Path:
+    return Path(__file__).resolve().parents[3].joinpath("data", *parts)
+
+ROOT = Path(os.environ.get("DATASET_DIR") or repo_data("train")).resolve()
 EXTENSIONS = {".png", ".jpg", ".jpeg"}
 NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.-]{0,39}$")
 

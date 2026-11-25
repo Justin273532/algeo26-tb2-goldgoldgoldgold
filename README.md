@@ -15,7 +15,7 @@ Prasyarat: [Docker Desktop](https://www.docker.com/products/docker-desktop/) (at
 docker compose up --build
 ```
 
-Buka <http://localhost:8080>. Saat start, backend membaca 550 citra dari `data/train` beserta citra yang pernah ditambahkan, lalu melatih model. Backend menyimpan citra tambahan dan pengaturan (k, τ) sebagai berkas di volume `store`, sehingga keduanya tetap ada setelah container dimatikan.
+Buka <http://localhost:8080>. Saat start pertama, backend menyalin 550 citra latih ke volume `store`, lalu melatih model dari isi volume. Citra tambahan dan pengaturan (k, τ) disimpan di volume yang sama, sehingga keduanya tetap ada setelah container dimatikan. Jika dataset di repositori berubah, jalankan `docker compose down -v` agar volume diisi ulang.
 
 | Perintah                       | Fungsi                                         |
 | ------------------------------ | ---------------------------------------------- |
@@ -35,7 +35,7 @@ Deploy kedua layanan ke penyedia hosting container (misalnya Render, Railway, at
 | backend  | `src/backend/Dockerfile`  | root repo     | `PORT`, default 8000. |
 | frontend | `src/frontend/Dockerfile` | `src/frontend` | `BACKEND_URL` = URL publik backend, mis. `https://eigentsar-api.onrender.com` |
 
-Frontend meneruskan `/api` ke `BACKEND_URL`, sehingga tidak perlu pengaturan CORS. Jalankan backend dengan satu instance saja, karena setiap proses melatih dan menyimpan modelnya sendiri di memori. Pasang persistent disk di `/app/store` agar citra tambahan tidak hilang saat redeploy. Tanpa disk, aplikasi kembali ke 550 citra latih setiap kali redeploy.
+Frontend meneruskan `/api` ke `BACKEND_URL`, sehingga tidak perlu pengaturan CORS. Jalankan backend dengan satu instance saja, karena setiap proses melatih dan menyimpan modelnya sendiri di memori. Pasang persistent disk di `/app/data` agar citra tambahan tidak hilang saat redeploy. Saat start pertama, backend menyalin 550 citra latih ke disk tersebut. Tanpa disk, aplikasi kembali ke 550 citra latih setiap kali redeploy.
 
 ## Pengembangan tanpa Docker
 
@@ -48,7 +48,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-Tanpa Docker, backend menyimpan citra tambahan dan pengaturan di `data/store`, yang diabaikan git.
+Tanpa Docker, backend menyimpan citra tambahan di `data/train` dan pengaturan di `data/settings.json`. Citra tambahan muncul sebagai berkas baru di git, jadi jangan di-commit kecuali memang ingin menambah dataset.
 
 Untuk frontend, lihat [`src/frontend/README.md`](src/frontend/README.md).
 
