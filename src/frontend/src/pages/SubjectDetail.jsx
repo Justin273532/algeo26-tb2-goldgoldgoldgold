@@ -24,21 +24,28 @@ export default function SubjectDetail() {
       <Link to="/" className="mb-5 inline-flex items-center gap-1 text-[14.5px] font-medium no-underline hover:underline">
         <ChevronLeft /> Daftar subjek
       </Link>
-      <PageHead title={id} lead={lead}>
-        <Link to="/tambah" state={{ subjectId: id }} className="btn btn-lg btn-outline">
-          Tambah citra
-        </Link>
+      <PageHead title={<span className="font-mono font-normal tracking-normal">{id}</span>} lead={lead}>
+        {!error && (
+          <Link to="/tambah" state={{ subjectId: id }} className="btn btn-lg btn-outline">
+            Tambah citra
+          </Link>
+        )}
       </PageHead>
       <hr className="mt-10 mb-6 border-ink" />
       {error && <p className="alert alert-error">{error}</p>}
-      {subject && (
-        <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4 sm:gap-x-5 lg:grid-cols-6">
-          {subject.images.map((src, i) => (
+      {!error && (
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:gap-5 lg:grid-cols-6">
+          {!subject &&
+            Array.from({ length: 6 }, (_, i) => (
+              <li key={i}>
+                <div className="face-frame animate-pulse" />
+              </li>
+            ))}
+          {subject?.images.map((src, i) => (
             <li key={i}>
               <div className="face-frame">
                 <img src={src} alt={`${id}, citra ${i + 1}`} loading="lazy" />
               </div>
-              <span className="mt-1.5 block text-[12.5px] text-ink-2">{String(i + 1).padStart(2, '0')}</span>
             </li>
           ))}
         </ul>

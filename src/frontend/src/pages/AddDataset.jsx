@@ -51,6 +51,7 @@ export default function AddDataset() {
     setFileErrors(problems);
     setItems((prev) => [...prev, ...accepted]);
     setDone(null);
+    setError('');
   };
 
   const remove = (idx) => {
@@ -77,6 +78,7 @@ export default function AddDataset() {
       });
       setStatus(res.status);
       setDone(res);
+      setFileErrors([]);
       items.forEach((i) => URL.revokeObjectURL(i.url));
       setItems([]);
       setNewName('');
@@ -114,7 +116,7 @@ export default function AddDataset() {
                   }}
                   className={`h-[46px] flex-1 cursor-pointer px-3 text-[15px] transition-colors sm:flex-none sm:px-5 ${
                     i > 0 ? 'border-l border-ink-2' : ''
-                  } ${mode === value ? 'bg-brand font-semibold text-white' : 'bg-white font-medium text-ink hover:bg-soft'}`}
+                  } ${mode === value ? 'bg-cta font-semibold text-page' : 'bg-page font-medium text-ink hover:bg-soft'}`}
                 >
                   {label}
                 </button>
@@ -125,7 +127,11 @@ export default function AddDataset() {
           {mode === 'existing' ? (
             <label className="block">
               <span className="label">Subjek</span>
-              <select className="select" value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
+              <select className="select" value={subjectId} onChange={(e) => {
+                  setSubjectId(e.target.value);
+                  setError('');
+                }}
+              >
                 <option value="">— Pilih subjek —</option>
                 {subjects.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -142,7 +148,10 @@ export default function AddDataset() {
                 value={newName}
                 maxLength={40}
                 placeholder="mis. s51"
-                onChange={(e) => setNewName(e.target.value)}
+                onChange={(e) => {
+                  setNewName(e.target.value);
+                  setError('');
+                }}
               />
             </label>
           )}
@@ -165,7 +174,7 @@ export default function AddDataset() {
                       aria-label={`Hapus ${it.file.name}`}
                       onClick={() => remove(i)}
                       disabled={updating}
-                      className="absolute top-1 right-1 grid size-6 cursor-pointer place-items-center rounded-[2px] bg-ink/85 text-white hover:bg-danger"
+                      className="absolute top-1 right-1 grid size-6 cursor-pointer place-items-center rounded-[2px] bg-page/85 text-ink hover:bg-danger hover:text-page"
                     >
                       <CloseIcon />
                     </button>

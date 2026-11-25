@@ -15,6 +15,7 @@ export default function Recognize() {
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState('');
   const [result, setResult] = useState(null);
+  const [fileError, setFileError] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -22,18 +23,19 @@ export default function Recognize() {
 
   const choose = async ([f]) => {
     setResult(null);
+    setError('');
     const problem = checkImageFile(f);
     if (problem) {
-      setError(problem);
+      setFileError(problem);
       return;
     }
     try {
       const url = await decodeImage(f);
       setFile(f);
       setPreview(url);
-      setError('');
+      setFileError('');
     } catch (e) {
-      setError(e.message);
+      setFileError(e.message);
     }
   };
 
@@ -73,22 +75,28 @@ export default function Recognize() {
               <div className="flex min-w-0 items-center gap-4 text-left">
                 <img src={preview} alt="" className="h-[90px] w-[72px] shrink-0 border border-line-soft object-cover" />
                 <div>
-                  <p className="text-[14.5px] font-semibold break-all">{file.name}</p>
+                  <p className="font-mono text-[14.5px] font-semibold break-all">{file.name}</p>
                   <p className="mt-1 text-[12.5px] text-ink-2">Klik untuk mengganti</p>
                 </div>
               </div>
             )
           }
         />
-        {error && (
+        {fileError && (
           <p className="error-text" role="alert">
+            {fileError}
+          </p>
+        )}
+
+        {error && (
+          <p className="alert alert-error" role="alert">
             {error}
           </p>
         )}
 
         <button type="button" className="btn btn-lg" disabled={!file || busy || updating} onClick={run}>
           {busy && <span className="spinner" aria-hidden="true" />}
-          {busy ? 'Mengenali…' : 'Kenali wajah'}
+          {busy ? 'Mengenali…' : 'Mulai pengenalan'}
         </button>
         {updating && <p className="hint">Model sedang diperbarui.</p>}
       </section>
@@ -112,7 +120,7 @@ export default function Recognize() {
                   className={result.recognized ? '' : 'opacity-45 grayscale'}
                 />
               ) : (
-                <span className="font-serif text-3xl text-ink-2 italic">?</span>
+                <span className="text-3xl font-light text-ink-2">?</span>
               )}
             </div>
             <figcaption className={CAPTION}>Citra training terdekat</figcaption>
@@ -125,10 +133,10 @@ export default function Recognize() {
               {result.recognized ? 'Dikenali sebagai' : 'Wajah tidak dikenali'}
             </span>
             {result.recognized ? (
-              <span className="font-serif text-3xl leading-none font-bold">{result.subjectId}</span>
+              <span className="font-mono text-3xl leading-none font-semibold">{result.subjectId}</span>
             ) : (
-              <span className="font-serif text-lg leading-none font-semibold text-ink-2">
-                terdekat: {result.subjectId}
+              <span className="text-lg leading-none font-semibold text-ink-2">
+                terdekat: <span className="font-mono">{result.subjectId}</span>
               </span>
             )}
           </div>

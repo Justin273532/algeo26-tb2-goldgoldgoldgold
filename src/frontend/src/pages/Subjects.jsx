@@ -37,7 +37,7 @@ export default function Subjects() {
         title="Daftar Subjek"
         lead={subjects ? `${subjects.length} subjek dan ${imageCount} citra training.` : error ? '' : 'Memuat subjek…'}
       >
-        <div className="flex w-full gap-3.5 sm:w-auto">
+        <div className="flex w-full gap-3.5 sm:w-auto lg:hidden">
           <Link to="/kenali" className="btn btn-lg flex-1 px-3.5 whitespace-nowrap sm:flex-none sm:px-6">
             Kenali wajah
           </Link>
@@ -84,15 +84,22 @@ export default function Subjects() {
                 <img src={s.cover} alt={`Citra wajah ${s.id}`} loading="lazy" />
               </div>
               <div className="mt-2.5 flex items-baseline justify-between">
-                <span className="font-serif text-[17px] font-bold group-hover:text-brand">{s.id}</span>
-                <span className="text-[12.5px] text-ink-2">{s.count} citra</span>
+                <span className="font-mono text-[17px] font-semibold group-hover:text-brand">{s.id}</span>
+                <span className="font-mono text-[12.5px] text-ink-2">{s.count} citra</span>
               </div>
             </Link>
           </li>
         ))}
       </ul>
 
-      <Pagination page={current} pages={pages} onChange={setPage} />
+      <Pagination
+        page={current}
+        pages={pages}
+        onChange={(p) => {
+          setPage(p);
+          window.scrollTo(0, 0);
+        }}
+      />
     </>
   );
 }
