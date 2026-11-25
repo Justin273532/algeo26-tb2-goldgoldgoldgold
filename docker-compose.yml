@@ -4,7 +4,7 @@ services:
       context: .
       dockerfile: src/backend/Dockerfile
     volumes:
-      - store:/app/store
+      - store:/app/data
 
   frontend:
     build: src/frontend
