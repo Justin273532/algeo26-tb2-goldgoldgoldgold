@@ -66,3 +66,15 @@ Untuk frontend, lihat [`src/frontend/README.md`](src/frontend/README.md).
 | PUT    | `/api/settings`          | Simpan `k`, `tau`, `rejectUnknown`          |
 
 Sebelum melatih atau mengenali, backend mengubah setiap citra ke grayscale, memotongnya ke rasio 4:5, lalu mengubah ukurannya menjadi 64×80 piksel.
+
+## Pencocokan wajah dan aturan tie-break
+
+Citra kueri diproyeksikan ke ruang eigenfaces, lalu dibandingkan dengan setiap citra training menggunakan jarak Euclidean dᵢ = ‖c_q − cᵢ‖₂. Identitas hasil adalah label citra training dengan jarak terkecil d_min.
+
+Jika beberapa citra training memiliki jarak yang sama, program memakai aturan berikut:
+
+- Sebuah jarak dianggap sama dengan d_min jika selisihnya paling besar max(10⁻¹², 10⁻⁹ · d_min). Batas ini menyerap galat pembulatan floating-point.
+- Dari citra yang jaraknya sama, program memilih citra dengan indeks training terkecil.
+- Indeks training mengikuti urutan pemuatan dataset. Nama subjek diurutkan secara natural, sehingga s2 berada sebelum s10. Di dalam satu subjek, nama berkas diurutkan dengan cara yang sama.
+
+Aturan ini deterministik, sehingga kueri yang sama pada dataset yang sama selalu menghasilkan citra pembanding yang sama. Ambang τ dibandingkan dengan d_min, sehingga tie-break tidak mengubah status dikenali atau tidak dikenali. Implementasinya ada di fungsi `nearest` pada `src/backend/eigenfaces/matching.py`.
