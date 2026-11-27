@@ -9,17 +9,33 @@ const PER_PAGE = 20;
 const GRID = 'mt-10 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-8 lg:grid-cols-5';
 
 export default function Subjects() {
-  const { status } = useModel();
+  const { status, error: modelError, refresh } = useModel();
   const [subjects, setSubjects] = useState(null);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
+  const [retryNonce, setRetryNonce] = useState(0);
+
+  const version = status?.version;
 
   useEffect(() => {
+    if (version == null) return;
+    let cancelled = false;
+    setError('');
     getSubjects()
-      .then(setSubjects)
-      .catch((e) => setError(e.message || 'Daftar subjek gagal dimuat.'));
-  }, [status?.version]);
+      .then((list) => {
+        if (cancelled) return;
+        setSubjects(list);
+        setError('');
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        setError(e?.message || 'Daftar subjek gagal dimuat.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [version, retryNonce]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -30,12 +46,21 @@ export default function Subjects() {
   const current = Math.min(page, pages);
   const shown = filtered.slice((current - 1) * PER_PAGE, current * PER_PAGE);
   const imageCount = status?.imageCount ?? 0;
+  const displayError = error || (!status ? modelError : '');
+
+  const retry = () => {
+    if (!status) {
+      refresh();
+    } else {
+      setRetryNonce((n) => n + 1);
+    }
+  };
 
   return (
     <>
       <PageHead
         title="Daftar Subjek"
-        lead={subjects ? `${subjects.length} subjek dan ${imageCount} citra training.` : error ? '' : 'Memuat subjek…'}
+        lead={subjects ? `${subjects.length} subjek dan ${imageCount} citra training.` : displayError ? '' : 'Memuat subjek…'}
       >
         <div className="flex w-full gap-3.5 sm:w-auto lg:hidden">
           <Link to="/kenali" className="btn btn-lg flex-1 px-3.5 whitespace-nowrap sm:flex-none sm:px-6">
@@ -63,15 +88,24 @@ export default function Subjects() {
 
       <hr className="mt-10 border-ink" />
 
-      {error && <p className="alert alert-error mt-6">{error}</p>}
+      {displayError && (
+        <div className="alert alert-error mt-6 flex flex-wrap items-center justify-between gap-3" role="alert">
+          <span>{displayError}</span>
+          <button type="button" onClick={retry} className="btn btn-outline h-9 px-3.5 text-[13.5px]">
+            Coba lagi
+          </button>
+        </div>
+      )}
 
       {subjects && shown.length === 0 && (
-        <p className="mt-6 text-ink-2">Tidak ada subjek yang cocok dengan “{query}”.</p>
+        <p className="mt-6 text-ink-2">
+          {query.trim() ? `Tidak ada subjek yang cocok dengan “${query}”.` : 'Belum ada subjek pada dataset.'}
+        </p>
       )}
 
       <ul className={GRID}>
         {!subjects &&
-          !error &&
+          !displayError &&
           Array.from({ length: 10 }, (_, i) => (
             <li key={i}>
               <div className="face-frame animate-pulse" />
