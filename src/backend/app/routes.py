@@ -14,7 +14,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import StrictBool, StrictFloat, StrictInt
 
 from eigenfaces import validate_k
@@ -117,7 +117,10 @@ def _read_image(upload: UploadFile) -> Image.Image:
             image.verify()
         with Image.open(BytesIO(content), formats=IMAGE_FORMATS) as image:
             image.load()
-            return image.copy()
+            try:
+                return ImageOps.exif_transpose(image)
+            except (OSError, ValueError, TypeError, KeyError, SyntaxError, RuntimeError):
+                return image.copy()
     except Image.DecompressionBombError as exc:
         raise HTTPException(status_code=400, detail=f'Dimensi "{name}" terlalu besar.') from exc
     except (UnidentifiedImageError, OSError, ValueError, SyntaxError, OverflowError) as exc:
@@ -249,6 +252,35 @@ async def _validate_subject_fields(request: Request) -> None:
         if not isinstance(value, str) or not value.strip():
             raise HTTPException(status_code=400, detail="Pilih subjek tujuan terlebih dahulu.")
 
+def _rollback_uploads(
+    saved_paths: list[Path],
+    target_dir: Path,
+    before_files: set[Path],
+    subject_dir: Path,
+    created_subject_dir: bool,
+) -> None:
+    to_remove = set(saved_paths)
+    if target_dir.is_dir():
+        try:
+            for entry in target_dir.iterdir():
+                if entry.is_file() and entry not in before_files:
+                    to_remove.add(entry)
+        except OSError:
+            logger.exception("Gagal memindai berkas baru untuk rollback di %s", target_dir)
+
+    for path in to_remove:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError:
+            logger.exception("Gagal menghapus berkas rollback: %s", path)
+
+    if created_subject_dir and subject_dir.is_dir():
+        try:
+            subject_dir.rmdir()
+        except OSError:
+            logger.warning("Direktori subjek baru tidak dapat dihapus saat rollback: %s", subject_dir)
+
+
 @router.post(
     "/dataset",
     response_model=AddResult,
@@ -267,17 +299,47 @@ def add_images(
         _read_image(upload).close()
     with runtime.write_lock:
         label = _target_subject(runtime, subjectId, newSubject)
-        for number, upload in enumerate(images):
-            with _read_image(upload) as decoded, decoded.convert("RGB") as rgb:
-                runtime.dataset.save_upload(label, rgb, number)
-        updated = runtime.store.train()
+        root = runtime.dataset.ROOT.resolve()
+        is_flat = runtime.dataset.is_flat()
+        subject_dir = (root / label).resolve()
+        target_dir = root if is_flat else subject_dir
+        created_subject_dir = (not is_flat) and (not subject_dir.exists())
+        before_files = set(target_dir.iterdir()) if target_dir.is_dir() else set()
+        saved_paths: list[Path] = []
+
+        try:
+            for number, upload in enumerate(images):
+                with _read_image(upload) as decoded, decoded.convert("RGB") as rgb:
+                    saved_paths.append(runtime.dataset.save_upload(label, rgb, number))
+        except HTTPException:
+            _rollback_uploads(saved_paths, target_dir, before_files, subject_dir, created_subject_dir)
+            raise
+        except Exception as exc:
+            logger.exception("Gagal menyimpan citra unggahan untuk subjek %s", label)
+            _rollback_uploads(saved_paths, target_dir, before_files, subject_dir, created_subject_dir)
+            raise HTTPException(
+                status_code=500,
+                detail="Gagal menyimpan citra ke penyimpanan. Perubahan dataset dibatalkan.",
+            ) from exc
+
+        try:
+            updated = runtime.store.train(preserve_current=True)
+        except Exception as exc:
+            logger.exception("Pelatihan ulang memicu galat tak terduga.")
+            _rollback_uploads(saved_paths, target_dir, before_files, subject_dir, created_subject_dir)
+            raise HTTPException(
+                status_code=500,
+                detail="Model gagal diperbarui sehingga perubahan dataset dibatalkan.",
+            ) from exc
+
         if updated is None:
             reason = getattr(runtime.store, "error", "")
             logger.error("Pelatihan ulang gagal: %s", reason)
+            _rollback_uploads(saved_paths, target_dir, before_files, subject_dir, created_subject_dir)
             detail = (
-                f"Citra tersimpan, tetapi model gagal dibentuk. {reason}"
+                f"Model gagal diperbarui sehingga perubahan dataset dibatalkan. {reason}"
                 if reason
-                else "Model gagal diperbarui setelah citra disimpan."
+                else "Model gagal diperbarui sehingga perubahan dataset dibatalkan."
             )
             raise HTTPException(status_code=500, detail=detail)
         return AddResult(subject_id=label, added=len(images), status=_status(updated))
@@ -324,5 +386,13 @@ def settings(body: SettingsRequest, runtime: RuntimeDependency) -> Status:
             if tau is None:
                 raise HTTPException(status_code=400, detail="Ambang τ harus lebih besar dari 0.")
 
-        updated = runtime.store.update_settings(k, tau, body.reject_unknown)
+        try:
+            updated = runtime.store.update_settings(k, tau, body.reject_unknown)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+        except OSError as exc:
+            logger.exception("Gagal menyimpan pengaturan ke disk.")
+            raise HTTPException(status_code=500, detail="Gagal menyimpan pengaturan ke penyimpanan.") from exc
         return _status(updated)
