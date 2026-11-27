@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 from eigenfaces import PCAModel, fit_pca, validate_k
 
@@ -25,9 +25,17 @@ class Model:
     def sigmas(self) -> np.ndarray:
         return self.pca.sigma
 
+def normalize_orientation(img: Image.Image) -> Image.Image:
+    try:
+        return ImageOps.exif_transpose(img)
+    except (OSError, ValueError, TypeError, KeyError, SyntaxError, RuntimeError):
+        return img.copy()
+
 def preprocess(img: Image.Image) -> np.ndarray:
-    gray = img.convert("L").resize((IMAGE_WIDTH, IMAGE_HEIGHT), Image.Resampling.BILINEAR)
-    pixels = np.asarray(gray, dtype=np.float64) / 255.0
+    with normalize_orientation(img) as upright:
+        with upright.convert("L") as gray_full:
+            with gray_full.resize((IMAGE_WIDTH, IMAGE_HEIGHT), Image.Resampling.BILINEAR) as gray:
+                pixels = np.asarray(gray, dtype=np.float64) / 255.0
     return pixels.flatten(order="F")
 
 def to_image(vector: np.ndarray, shape: tuple[int, int]) -> Image.Image:
